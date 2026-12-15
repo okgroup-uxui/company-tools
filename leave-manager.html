@@ -212,7 +212,8 @@ input:focus,select:focus{border-color:var(--text)}
 .cal-event.halfhalf{background:#f0fdf4;color:#15803d}
 .cal-event.sick{background:var(--amber-bg);color:var(--amber)}
 .cal-event.special{background:#f3eef8;color:#7c3aed}
-.cal-more{font-size:10px;color:var(--muted);padding:1px 4px}
+.cal-more{font-size:10px;color:var(--muted);padding:1px 4px;cursor:pointer;border-radius:4px;font-weight:600}
+.cal-more:hover{background:rgba(0,0,0,.06);color:var(--text,#111)}
 .cal-cell[onclick]:hover{background:var(--blue-bg)!important;transition:background .15s}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -772,7 +773,7 @@ function renderTeamCalendar(){
     events.slice(0,3).forEach(ev=>{
       inner+=`<div class="cal-event ${typeClass[ev.type]||'annual'}" title="${ev.name} — ${typeLabel[ev.type]||'연차'} (${ev.days}일)">${ev.name}</div>`;
     });
-    if(events.length>3) inner+=`<div class="cal-more">+${events.length-3}명 더</div>`;
+    if(events.length>3) inner+=`<div class="cal-more" onclick="event.stopPropagation();showDayList('${dateStr}')" title="전체 보기">+${events.length-3}명 더 ▾</div>`;
     const clickable = !holiday && dow!==0 && dow!==6 && dateStr>=todayStr;
     const clickAttr = clickable ? `onclick="openSheetWithDate('${dateStr}')" style="cursor:pointer"` : '';
     html+=`<div class="${cls}" ${clickAttr}>${inner}</div>`;
@@ -780,7 +781,38 @@ function renderTeamCalendar(){
   const total=firstDay+daysInMonth, rem=total%7===0?0:7-(total%7);
   for(let i=1;i<=rem;i++) html+=`<div class="cal-cell other-month"><div class="cal-date">${i}</div></div>`;
   document.getElementById('cal-grid').innerHTML=html;
+  window._calDateMap=dateMap; window._calTypeClass=typeClass; window._calTypeLabel=typeLabel;
 }
+
+/* ── 날짜별 전체 휴가자 팝업 ── */
+function showDayList(dateStr){
+  const evs=(window._calDateMap||{})[dateStr]||[];
+  const tc=window._calTypeClass||{}, tl=window._calTypeLabel||{};
+  const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  closeDayList();
+  const [y,m,d]=dateStr.split('-');
+  const dow=['일','월','화','수','목','금','토'][new Date(+y,+m-1,+d).getDay()];
+  const ov=document.createElement('div');
+  ov.id='day-list-overlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.onclick=e=>{if(e.target===ov)closeDayList();};
+  const rows=evs.map(ev=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">
+      <span class="cal-event ${tc[ev.type]||'annual'}" style="margin:0;flex:0 0 auto">${esc(tl[ev.type]||'연차')}</span>
+      <b style="font-size:14px">${esc(ev.name)}</b>
+      <span style="margin-left:auto;font-size:12px;color:var(--muted)">${esc(ev.days)}일</span>
+    </div>${ev.reason?`<div style="font-size:12px;color:var(--muted);padding:0 0 6px">${esc(ev.reason)}</div>`:''}`).join('');
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--text,#111);border-radius:14px;width:100%;max-width:360px;max-height:70vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.2)">
+    <div style="display:flex;align-items:center;padding:16px 18px 10px">
+      <b style="font-size:16px">${+m}월 ${+d}일 (${dow}) 휴가자 ${evs.length}명</b>
+      <button onclick="closeDayList()" style="margin-left:auto;border:0;background:none;font-size:20px;cursor:pointer;color:inherit" aria-label="닫기">×</button>
+    </div>
+    <div style="overflow:auto;padding:0 18px 16px">${rows||'<div style="color:var(--muted)">휴가자가 없습니다</div>'}</div>
+  </div>`;
+  document.body.appendChild(ov);
+  document.addEventListener('keydown',dayListEsc);
+}
+function closeDayList(){const o=document.getElementById('day-list-overlay');if(o)o.remove();document.removeEventListener('keydown',dayListEsc);}
+function dayListEsc(e){if(e.key==='Escape')closeDayList();}
 
 function changeMonth(dir){
   calMonth+=dir;
