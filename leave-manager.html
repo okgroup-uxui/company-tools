@@ -205,7 +205,7 @@ input:focus,select:focus{border-color:var(--text)}
 @keyframes csFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes csFall{to{transform:translateY(110px) rotate(180deg)}}
 @media(max-width:640px){.cal-season{height:64px;padding:0 14px}.cal-season .cs-text b{font-size:16px}.cal-season .cs-deco{font-size:24px}.cal-season .cs-deco i:only-child{font-size:30px}}
-@media(prefers-reduced-motion:reduce){.cal-season *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.cal-season .cs-deco i{animation:none!important}.cal-season .cs-fall{animation-duration:12s!important}}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal-day-name{text-align:center;font-size:11px;color:var(--muted);padding:4px 0;font-weight:500}
 .cal-day-name:first-child{color:var(--red)}.cal-day-name:last-child{color:var(--blue)}
