@@ -194,6 +194,18 @@ input:focus,select:focus{border-color:var(--text)}
 .cal-legend{display:flex;gap:10px;font-size:11px;color:var(--muted);flex-wrap:wrap}
 .cal-legend-item{display:flex;align-items:center;gap:4px}
 .cal-legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.cal-season{position:relative;overflow:hidden;border-radius:14px;height:84px;margin-bottom:12px;padding:0 24px;display:flex;align-items:center;color:#fff;transition:background .4s}
+.cal-season .cs-text b{display:block;font-size:18px;font-weight:700;letter-spacing:-.3px;line-height:26px}
+.cal-season .cs-text span{font-size:12px;opacity:.9}
+.cal-season .cs-deco{position:absolute;right:14px;top:0;bottom:0;display:flex;align-items:center;gap:6px;font-size:34px}
+.cal-season .cs-deco i{font-style:normal;animation:csFloat 3s ease-in-out infinite}
+.cal-season .cs-deco i:nth-child(2){animation-delay:.6s;font-size:26px}
+.cal-season .cs-deco i:only-child{font-size:40px}
+.cal-season .cs-fall{position:absolute;top:-10px;font-size:12px;opacity:.7;animation:csFall linear infinite;pointer-events:none}
+@keyframes csFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes csFall{to{transform:translateY(110px) rotate(180deg)}}
+@media(max-width:640px){.cal-season{height:64px;padding:0 14px}.cal-season .cs-text b{font-size:16px}.cal-season .cs-deco{font-size:24px}.cal-season .cs-deco i:only-child{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.cal-season *{animation:none!important}}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal-day-name{text-align:center;font-size:11px;color:var(--muted);padding:4px 0;font-weight:500}
 .cal-day-name:first-child{color:var(--red)}.cal-day-name:last-child{color:var(--blue)}
@@ -308,6 +320,7 @@ input:focus,select:focus{border-color:var(--text)}
         <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#f3eef8;border:1px solid #ddd6fe"></div>특별휴가</div>
       </div>
     </div>
+    <div class="cal-season" id="cal-season"></div>
     <div class="cal-grid" id="cal-grid"></div>
   </div>
 </div>
@@ -740,6 +753,7 @@ function renderTeamCalendar(){
   const typeClass={annual:'annual',half_am:'half',half_pm:'half',halfhalf_am:'halfhalf',halfhalf_pm:'halfhalf',sick:'sick',special:'special'};
   const typeLabel={annual:'연차',half_am:'오전반차',half_pm:'오후반차',halfhalf_am:'오전반반차',halfhalf_pm:'오후반반차',sick:'병가',special:'특별휴가'};
   document.getElementById('cal-title').textContent=`${calYear}년 ${monthNames[calMonth]}`;
+  renderSeasonBanner(calMonth);
 
   const dateMap={};
   members.forEach(m=>{
@@ -782,6 +796,33 @@ function renderTeamCalendar(){
   for(let i=1;i<=rem;i++) html+=`<div class="cal-cell other-month"><div class="cal-date">${i}</div></div>`;
   document.getElementById('cal-grid').innerHTML=html;
   window._calDateMap=dateMap; window._calTypeClass=typeClass; window._calTypeLabel=typeLabel;
+}
+
+/* ── 월별 시즌 배너 ── */
+const SEASONS=[ // OK저축은행 Library 팔레트 기준
+ {t:'새해 복 많이 받으세요',s:'1월 · 새해',bg:'#ECF3FF',ac:'#136AEB',d:['🌅'],f:'❄'},
+ {t:'설렘 가득 2월',s:'2월 · 설날 · 발렌타인',bg:'#FFEBF0',ac:'#E10267',d:['💝','🍫'],f:'♥'},
+ {t:'봄이 오는 소리',s:'3월 · 새 학기',bg:'#E9F8E2',ac:'#53B368',d:['🌱','🐣'],f:'✿'},
+ {t:'벚꽃 엔딩',s:'4월 · 꽃놀이',bg:'#FFEBF0',ac:'#FFA2CC',tc:'#E10267',d:['🌸'],f:'🌸'},
+ {t:'가정의 달',s:'5월 · 어린이날 · 어버이날',bg:'#FFFAE4',ac:'#FFB431',tc:'#AD7E04',d:['🎈','🌹'],f:'✿'},
+ {t:'초여름의 시작',s:'6월 · 현충일',bg:'#DBF3F3',ac:'#009795',d:['☔'],f:'💧'},
+ {t:'여름휴가 시즌',s:'7월 · 바캉스',bg:'#ECF3FF',ac:'#3D89FB',tc:'#136AEB',d:['🏖️','🍉'],f:'✦'},
+ {t:'한여름 무더위',s:'8월 · 광복절',bg:'#FFF2EE',ac:'#FF571F',d:['🌻'],f:'✦'},
+ {t:'풍성한 한가위',s:'9월 · 추석',bg:'#FFFAE4',ac:'#FFC815',tc:'#AD7E04',d:['🌕','🍡'],f:'✦'},
+ {t:'가을 단풍',s:'10월 · 개천절 · 한글날',bg:'#FFF2EE',ac:'#E64813',d:['🍁'],f:'🍂'},
+ {t:'늦가을의 여유',s:'11월 · 빼빼로데이',bg:'#F3E9FA',ac:'#916BAD',tc:'#5F3082',d:['☕','🧣'],f:'✦'},
+ {t:'Merry Christmas',s:'12월 · 크리스마스 · 연말',bg:'linear-gradient(180deg,#08306D,#0E56C4)',ac:'#FFD92F',dark:true,d:['🎄','⛄'],f:'❄'}
+];
+function renderSeasonBanner(m){
+  const el=document.getElementById('cal-season'); if(!el) return;
+  const c=SEASONS[m], tc=c.tc||c.ac;
+  const fc=c.dark?'rgba(255,255,255,.75)':c.ac;
+  let fall='';
+  for(let i=0;i<10;i++) fall+=`<span class="cs-fall" style="color:${fc};opacity:${c.dark?.7:.35};left:${(i*10+Math.random()*5).toFixed(1)}%;animation-duration:${(5+Math.random()*4).toFixed(1)}s;animation-delay:-${(Math.random()*6).toFixed(1)}s">${c.f}</span>`;
+  el.style.background=c.bg;
+  el.style.color=c.dark?'#fff':'#161C26';
+  el.style.boxShadow=`inset 4px 0 0 ${c.dark?c.ac:tc}`;
+  el.innerHTML=`${fall}<div class="cs-text" style="position:relative"><b>${c.t}</b><span style="color:${c.dark?'#C4DAFF':tc};opacity:1;font-weight:600">${c.s}</span></div><div class="cs-deco">${c.d.map(x=>`<i>${x}</i>`).join('')}</div>`;
 }
 
 /* ── 날짜별 전체 휴가자 팝업 ── */
@@ -1057,19 +1098,26 @@ async function requestNotificationPermission(){
       sendNotification(title, {body});
     });
   }catch(e){
-    console.log('알림 설정 실패:', e.message);
+    console.warn('알림 설정 실패:', e.message);
   }
 }
 
 async function registerPushToken(token){
+  // 토큰이 바뀌었을 수 있으니 매번 upsert + last_used_at 갱신
   try{
-    await supa('push_tokens', {
+    const res=await fetch(SUPA_URL+'/rest/v1/push_tokens?on_conflict=token',{
       method:'POST',
-      body: JSON.stringify({token})
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({token,last_used_at:new Date().toISOString()})
     });
+    if(!res.ok) console.warn('토큰 등록 실패:', await res.text());
+    const old=localStorage.getItem('fcm_token');
+    if(old && old!==token){
+      fetch(SUPA_URL+'/rest/v1/push_tokens?token=eq.'+encodeURIComponent(old),{method:'DELETE',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}}).catch(()=>{});
+    }
+    try{localStorage.setItem('fcm_token',token);}catch(_){}
   }catch(e){
-    // 이미 등록된 토큰이면 무시 (unique 제약)
-    console.log('토큰 등록 스킵(이미 존재):', e.message);
+    console.warn('토큰 등록 오류:', e.message);
   }
 }
 
@@ -1079,7 +1127,14 @@ function sendNotification(title, options={}){
       icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23FF571F"/><text x="50" y="60" font-size="60" text-anchor="middle" fill="white" font-weight="bold">✓</text></svg>',
       badge: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23FF571F"/></svg>'
     };
-    new Notification(title, {...defaultOptions, ...options});
+    const opts={...defaultOptions, ...options};
+    // 안드로이드·PWA에서는 new Notification()이 막혀 있어 서비스워커로 띄움
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistration().then(reg=>{
+        if(reg) reg.showNotification(title, opts);
+        else { try{ new Notification(title, opts); }catch(_){} }
+      });
+    } else { try{ new Notification(title, opts); }catch(_){} }
   }
 }
 
@@ -1132,6 +1187,10 @@ window.addEventListener('load', function(){
     if(Notification.permission==='default'){
       // 아직 허용/거부 안 함 → 버튼을 눌러야 팝업이 뜸 (iOS는 자동 요청이 막혀있음)
       document.getElementById('notif-btn').style.display='flex';
+    } else if(Notification.permission==='denied'){
+      const b=document.getElementById('notif-btn');
+      b.style.display='flex'; b.querySelector('span').textContent='알림 꺼짐';
+      b.onclick=()=>alert('브라우저(또는 휴대폰) 설정에서 이 사이트의 알림을 허용으로 바꿔주세요.');
     } else if(Notification.permission==='granted'){
       // 이미 허용됨 → 토큰만 재확인
       requestNotificationPermission();
