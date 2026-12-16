@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OK 디자인 토큰 파이프라인 샘플</title>
+<meta name="claude:search" content="디자인 토큰 하나로 CSS 변수, 유틸리티 클래스, 컴포넌트 클래스, Tailwind 설정 파일이 자동으로 만들어지는 과정을 보여주는 데모 페이지. 왼쪽에서 그룹사 테마와 토큰 값을 바꾸면 미리보기 화면과 생성 코드가 바로 바뀐다. 디자인 시스템, Style Dictionary 스타일의 토큰 변환기 예시.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#e6e6e6,#2c2c2c);--panel:light-dark(#f5f5f3,#1c1c1c);--code:#16181d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input,select{font:inherit}
+:focus-visible{outline:2px solid #0a66ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:36px 20px 24px;max-width:1240px;margin:auto}
+header h1{font-size:clamp(28px,4.4vw,44px);font-weight:700;letter-spacing:-.02em}
+header p{color:var(--mute);margin:10px 0 0;max-width:680px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;align-items:center;font-size:14px}
+.flow span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.flow b{color:var(--mute);font-weight:400}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+</style>
+<header>
+  <h1>토큰 하나 바꾸면, 코드가 전부 따라 바뀝니다</h1>
+  <p>왼쪽에서 테마나 값을 바꿔 보세요. 미리보기 화면과 외주에 내려줄 CSS 변수·클래스·Tailwind 설정이 동시에 다시 만들어집니다.</p>
+  <div class="flow"><span>피그마 변수</span><b>→</b><span>tokens.json</span><b>→</b><span>변환</span><b>→</b><span>CSS 변수</span><span>클래스</span><span>Tailwind</span></div>
+  <div class="note">색상·수치는 설명용 샘플 값이며 실제 OK CI 값이 아닙니다.</div>
+</header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:0 20px 48px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;align-self:start}
+aside h2{font-size:15px;margin:0 0 10px}
+aside section+section{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.row code{font-size:12px;color:var(--mute)}
+.row input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg)}
+.row input[type=range]{width:110px}
+.row output{width:40px;text-align:end;font-variant-numeric:tabular-nums}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.tog input{width:20px;height:20px}
+</style>
+<main>
+<aside>
+  <section>
+    <h2>그룹사 테마</h2>
+    <div class="seg" id="brand"></div>
+  </section>
+  <section>
+    <h2>원시 토큰 (값)</h2>
+    <div id="prims"></div>
+  </section>
+  <section>
+    <h2>모드</h2>
+    <label class="tog"><input type="checkbox" id="senior"> 시니어 모드 (큰 글씨·큰 버튼)</label>
+  </section>
+</aside>
+
+<div>
+<style>
+.prev{border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:700px){.prev{grid-template-columns:minmax(0,1fr)}}
+.prev h2{font-size:15px;grid-column:1/-1}
+.phone{width:100%;max-width:340px;margin:auto;border-radius:28px;border:8px solid #222;overflow:hidden}
+.legend{font-size:14px;color:var(--mute)}
+.legend li{margin:6px 0}
+.legend code{color:var(--ink);font-size:13px}
+</style>
+<div class="prev">
+  <h2>미리보기 — 아래 화면은 생성된 클래스만으로 그려졌습니다</h2>
+  <div class="phone"><div id="app"></div></div>
+  <ul class="legend">
+    <li>버튼 → <code>.ok-btn-primary</code></li>
+    <li>카드 → <code>.ok-card</code></li>
+    <li>입력창 → <code>.ok-input</code></li>
+    <li>금리 숫자 → <code>.ok-text-primary</code></li>
+    <li>여백 → <code>.ok-p-16</code>, <code>.ok-gap-12</code></li>
+    <li>뒤로가기 아이콘 → <code>.ok-icon</code> (크기 토큰)</li>
+    <li>입력창 테두리·포커스 → 테두리 두께 토큰</li>
+    <li>비활성 버튼 → 투명도 토큰</li>
+    <li>가입하기 클릭 → 딤(<code>z-modal</code>) 위에 토스트(<code>z-toast</code>)가 모션 토큰 속도로 올라옴</li>
+  </ul>
+</div>
+
+<style>
+.out{margin-top:24px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px 10px 0 0;cursor:pointer;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--code);color:#fff;border-color:var(--code)}
+.code{position:relative;background:var(--code);border-radius:0 12px 12px 12px}
+.code pre{margin:0;padding:20px;color:#e6e6e6;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:460px;overflow:auto}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 14px;border:0;border-radius:8px;background:#ffffff22;color:#fff;cursor:pointer;font-size:13px}
+.desc{font-size:14px;color:var(--mute);margin:10px 0 0}
+</style>
+<div class="out">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="code"><button class="copy" id="copy">복사</button><pre><code id="code"></code></pre></div>
+  <p class="desc" id="desc"></p>
+</div>
+</div>
+</main>
+
+<style id="gen"></style>
+
+<script>
+{
+const brands={
+  sb:{name:'저축은행',primary:'#E60012',secondary:'#FF8A00'},
+  cap:{name:'캐피탈',primary:'#0050B5',secondary:'#00A3E0'},
+  ins:{name:'손해보험',primary:'#00875A',secondary:'#7CC242'}
+};
+const st={brand:'sb',primary:'#E60012',secondary:'#FF8A00',text:'#1A1A1A',bg:'#F4F5F7',radius:12,space:16,font:16,border:1,btn:48,icon:20,dur:250,dis:40,senior:false};
+
+const prims=[
+  {k:'primary',label:'브랜드 메인',type:'color',v:'--ok-brand-500'},
+  {k:'secondary',label:'브랜드 보조',type:'color',v:'--ok-brand-accent'},
+  {k:'text',label:'텍스트',type:'color',v:'--ok-gray-900'},
+  {k:'bg',label:'배경',type:'color',v:'--ok-gray-50'},
+  {k:'radius',label:'모서리',type:'range',min:0,max:24,v:'--ok-radius-md'},
+  {k:'space',label:'기본 간격',type:'range',min:8,max:24,step:4,v:'--ok-space-16'},
+  {k:'font',label:'본문 크기',type:'range',min:14,max:20,v:'--ok-font-body'},
+  {k:'border',label:'테두리 두께',type:'range',min:1,max:3,v:'--ok-border-thin'},
+  {k:'btn',label:'버튼 높이',type:'range',min:40,max:60,step:4,v:'--ok-size-btn'},
+  {k:'icon',label:'아이콘 크기',type:'range',min:16,max:28,step:4,v:'--ok-size-icon'},
+  {k:'dur',label:'모션 시간(ms)',type:'range',min:100,max:600,step:50,v:'--ok-duration-base'},
+  {k:'dis',label:'비활성 투명도(%)',type:'range',min:20,max:80,step:10,v:'--ok-opacity-disabled'}
+];
+
+const $=id=>document.getElementById(id);
+
+$('brand').innerHTML=Object.entries(brands).map(([k,b])=>`<button data-b="${k}" aria-pressed="${k===st.brand}">${b.name}</button>`).join('');
+$('prims').innerHTML=prims.map(p=>`<div class="row"><span>${p.label}<br><code>${p.v}</code></span>${
+  p.type==='color'?`<input type="color" id="p-${p.k}" value="${st[p.k]}">`
+  :`<span><input type="range" id="p-${p.k}" min="${p.min}" max="${p.max}" step="${p.step||1}" value="${st[p.k]}"> <output id="o-${p.k}">${st[p.k]}</output></span>`}</div>`).join('');
+
+function tokens(){
+  const f=st.senior?Math.round(st.font*1.25):st.font;
+  const btn=st.senior?st.btn+8:st.btn;
+  return{
+    prim:{
+      '--ok-brand-500':st.primary,'--ok-brand-accent':st.secondary,
+      '--ok-gray-900':st.text,'--ok-gray-50':st.bg,'--ok-white':'#FFFFFF','--ok-gray-300':'#D0D3D9',
+      '--ok-font-body':f+'px','--ok-font-title':Math.round(f*1.4)+'px',
+      '--ok-space-16':st.space+'px','--ok-space-12':Math.round(st.space*.75)+'px',
+      '--ok-radius-md':st.radius+'px',
+      '--ok-border-thin':st.border+'px','--ok-border-focus':(st.border+1)+'px',
+      '--ok-size-btn':btn+'px','--ok-size-icon':(st.senior?st.icon+4:st.icon)+'px','--ok-size-touch-min':'44px',
+      '--ok-bp-mobile':'767px','--ok-bp-tablet':'1023px','--ok-bp-desktop':'1024px',
+      '--ok-z-header':'100','--ok-z-dropdown':'200','--ok-z-modal':'1000','--ok-z-toast':'1100',
+      '--ok-duration-fast':Math.round(st.dur*.6)+'ms','--ok-duration-base':st.dur+'ms','--ok-duration-slow':Math.round(st.dur*1.6)+'ms',
+      '--ok-ease-standard':'cubic-bezier(.2, 0, 0, 1)',
+      '--ok-opacity-disabled':String(st.dis/100),'--ok-opacity-dim':'0.6'
+    },
+    sem:{
+      '--ok-input-border':'var(--ok-border-thin) solid var(--ok-gray-300)',
+      '--ok-focus-ring':'var(--ok-border-focus) solid var(--ok-color-primary)',
+      '--ok-transition':'var(--ok-duration-base) var(--ok-ease-standard)',
+      '--ok-color-primary':'var(--ok-brand-500)',
+      '--ok-color-accent':'var(--ok-brand-accent)',
+      '--ok-color-text-default':'var(--ok-gray-900)',
+      '--ok-color-bg-page':'var(--ok-gray-50)',
+      '--ok-color-bg-surface':'var(--ok-white)',
+      '--ok-button-bg':'var(--ok-color-primary)',
+      '--ok-button-height':'var(--ok-size-btn)'
+    }
+  };
+}
+
+const G=()=>[['--ok-brand','색상'],['--ok-font','타이포그래피'],['--ok-space','간격'],['--ok-radius','모서리'],['--ok-border','테두리 두께'],['--ok-size','크기'],['--ok-bp','브레이크포인트 · CSS 변수는 @media 안에서 쓸 수 없어 SCSS/JS용 값을 함께 배포'],['--ok-z','레이어 순서 (z-index)'],['--ok-duration','모션'],['--ok-opacity','투명도']];
+const css=t=>{const groups=G();return `/* variables.css — 자동 생성, 직접 수정 금지 */
+/* theme: ${brands[st.brand].name}${st.senior?' / senior':''} */
+
+:root {
+  /* 1단계 · 원시 토큰 */
+${Object.entries(t.prim).map(([k,v])=>{const g=groups.find(x=>k.startsWith(x[0]));const h=g&&!g.done?(g.done=1,`\n  /* ${g[1]} */\n`):'';return h+`  ${k}: ${v};`}).join('\n')}
+
+  /* 2단계 · 의미 토큰 (외주는 이것만 사용) */
+${Object.entries(t.sem).map(([k,v])=>`  ${k}: ${v};`).join('\n')}
+}
+
+/* 브레이크포인트 사용 예 (SCSS) */
+/* $ok-bp-mobile: 767px;  @media (max-width: $ok-bp-mobile) { ... } */`};
+
+const util=()=>`/* utilities.css — 자동 생성 */
+.ok-text-primary { color: var(--ok-color-primary); }
+.ok-text-default { color: var(--ok-color-text-default); }
+.ok-bg-page      { background: var(--ok-color-bg-page); }
+.ok-bg-surface   { background: var(--ok-color-bg-surface); }
+.ok-bg-primary   { background: var(--ok-color-primary); }
+.ok-p-16         { padding: var(--ok-space-16); }
+.ok-gap-12       { gap: var(--ok-space-12); }
+.ok-radius-md    { border-radius: var(--ok-radius-md); }
+.ok-fs-body      { font-size: var(--ok-font-body); }
+.ok-fs-title     { font-size: var(--ok-font-title); font-weight: 700; }
+.ok-border       { border: var(--ok-input-border); }
+.ok-icon         { width: var(--ok-size-icon); height: var(--ok-size-icon); flex: none; }
+.ok-z-header     { z-index: var(--ok-z-header); }
+.ok-z-modal      { z-index: var(--ok-z-modal); }
+.ok-z-toast      { z-index: var(--ok-z-toast); }
+.ok-transition   { transition: all var(--ok-transition); }
+.ok-opacity-disabled { opacity: var(--ok-opacity-disabled); }`;
+
+const comp=()=>`/* components.css — 자동 생성 */
+.ok-btn-primary {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: var(--ok-button-height);
+  background: var(--ok-button-bg); color: #fff;
+  border: 0; border-radius: var(--ok-radius-md);
+  font-size: var(--ok-font-body); font-weight: 700; cursor: pointer;
+  transition: transform var(--ok-duration-fast) var(--ok-ease-standard),
+              filter var(--ok-duration-fast) var(--ok-ease-standard);
+}
+.ok-btn-primary:hover  { filter: brightness(.92); }
+.ok-btn-primary:active { transform: scale(.97); }
+.ok-btn-primary:disabled { opacity: var(--ok-opacity-disabled); cursor: not-allowed; transform: none; filter: none; }
+.ok-dim {
+  position: absolute; inset: 0; z-index: var(--ok-z-modal);
+  background: rgba(0,0,0,var(--ok-opacity-dim));
+  opacity: 0; pointer-events: none; transition: opacity var(--ok-transition);
+}
+.ok-toast {
+  position: absolute; left: var(--ok-space-16); right: var(--ok-space-16); bottom: var(--ok-space-16);
+  z-index: var(--ok-z-toast); padding: var(--ok-space-12) var(--ok-space-16);
+  background: var(--ok-color-text-default); color: #fff; border-radius: var(--ok-radius-md);
+  font-size: var(--ok-font-body);
+  transform: translateY(150%); transition: transform var(--ok-duration-slow) var(--ok-ease-standard);
+}
+.ok-dim.is-open { opacity: 1; pointer-events: auto; }
+.ok-toast.is-open { transform: none; }
+.ok-card {
+  background: var(--ok-color-bg-surface);
+  border-radius: var(--ok-radius-md);
+  padding: var(--ok-space-16);
+}
+.ok-input {
+  width: 100%; height: var(--ok-button-height);
+  padding: 0 var(--ok-space-12);
+  border: var(--ok-input-border); border-radius: var(--ok-radius-md);
+  font-size: var(--ok-font-body); background: #fff; color: var(--ok-color-text-default);
+  transition: outline-color var(--ok-transition);
+}
+.ok-input:focus { outline: var(--ok-focus-ring); border-color: transparent; }
+.ok-chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  background: var(--ok-color-accent); color: #fff; font-size: 12px; font-weight: 700;
+}`;
+
+const tw=t=>`// tailwind.config.js — 자동 생성
+module.exports = {
+  theme: {
+    extend: {
+      colors: {
+        ok: {
+          primary: '${st.primary}',
+          accent:  '${st.secondary}',
+          text:    '${st.text}',
+          page:    '${st.bg}',
+        },
+      },
+      borderRadius: { ok: '${st.radius}px' },
+      spacing:      { ok: '${st.space}px' },
+      fontSize:     { 'ok-body': '${t.prim['--ok-font-body']}', 'ok-title': '${t.prim['--ok-font-title']}' },
+      height:       { 'ok-btn': '${t.prim['--ok-size-btn']}' },
+      size:         { 'ok-icon': '${t.prim['--ok-size-icon']}' },
+      borderWidth:  { ok: '${t.prim['--ok-border-thin']}', 'ok-focus': '${t.prim['--ok-border-focus']}' },
+      zIndex:       { header: '100', dropdown: '200', modal: '1000', toast: '1100' },
+      transitionDuration: { fast: '${t.prim['--ok-duration-fast']}', base: '${t.prim['--ok-duration-base']}', slow: '${t.prim['--ok-duration-slow']}' },
+      transitionTimingFunction: { ok: 'cubic-bezier(.2, 0, 0, 1)' },
+      opacity:      { disabled: '${st.dis/100}', dim: '0.6' },
+    },
+    screens: {
+      tablet:  '768px',
+      desktop: '1024px',
+    },
+  },
+};
+
+// 외주 사용 예:
+// <button class="bg-ok-primary h-ok-btn rounded-ok text-white">대출 신청</button>`;
+
+const json=t=>JSON.stringify({
+  ok:{
+    color:{brand:{500:{value:st.primary},accent:{value:st.secondary}},gray:{900:{value:st.text},50:{value:st.bg}}},
+    radius:{md:{value:st.radius+'px'}},
+    space:{16:{value:st.space+'px'}},
+    font:{body:{value:t.prim['--ok-font-body']}},
+    border:{thin:{value:t.prim['--ok-border-thin']},focus:{value:t.prim['--ok-border-focus']}},
+    size:{btn:{value:t.prim['--ok-size-btn']},icon:{value:t.prim['--ok-size-icon']},'touch-min':{value:'44px'}},
+    breakpoint:{mobile:{value:'767px'},tablet:{value:'1023px'},desktop:{value:'1024px'}},
+    z:{header:{value:100},dropdown:{value:200},modal:{value:1000},toast:{value:1100}},
+    duration:{fast:{value:t.prim['--ok-duration-fast']},base:{value:t.prim['--ok-duration-base']},slow:{value:t.prim['--ok-duration-slow']}},
+    ease:{standard:{value:'cubic-bezier(.2, 0, 0, 1)'}},
+    opacity:{disabled:{value:st.dis/100},dim:{value:0.6}},
+    semantic:{primary:{value:'{ok.color.brand.500}'},'text-default':{value:'{ok.color.gray.900}'}}
+  }
+},null,2);
+
+const tabs=[
+  {id:'json',name:'tokens.json',f:json,d:'피그마(Tokens Studio)에서 넘어오는 원본. 모든 결과물은 이 파일 하나에서 만들어집니다.'},
+  {id:'css',name:'CSS 변수',f:css,d:'어떤 프레임워크든 쓸 수 있는 기본 결과물. 외주에는 2단계 의미 토큰만 쓰도록 안내합니다.'},
+  {id:'util',name:'유틸리티 클래스',f:util,d:'HTML에 클래스만 붙이면 되는 방식. 값은 변수를 참조하므로 토큰이 바뀌면 함께 바뀝니다.'},
+  {id:'comp',name:'컴포넌트 클래스',f:comp,d:'class="ok-btn-primary" 하나로 버튼 완성. 사내 CSS 프레임워크 역할을 합니다.'},
+  {id:'tw',name:'Tailwind 설정',f:tw,d:'외주가 Tailwind를 쓰면 이 설정 파일만 내려주면 됩니다. bg-ok-primary처럼 익숙한 방식으로 OK 값만 쓰게 됩니다.'}
+];
+let cur='css';
+$('tabs').innerHTML=tabs.map(t=>`<button role="tab" data-t="${t.id}" aria-selected="${t.id===cur}">${t.name}</button>`).join('');
+
+$('app').innerHTML=`
+<div class="ok-bg-page ok-p-16" style="display:flex;flex-direction:column" >
+  <div class="ok-text-default" style="display:flex;align-items:center;gap:8px;margin:8px 0 14px">
+    <svg class="ok-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+    <span class="ok-fs-title">정기예금</span>
+  </div>
+  <div class="ok-card" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+    <span><span class="ok-chip">특판</span></span>
+    <span class="ok-fs-body ok-text-default">OK e-정기예금 12개월</span>
+    <span class="ok-text-primary" style="font-size:calc(var(--ok-font-title) * 1.3);font-weight:800">연 3.60%</span>
+    <span class="ok-text-default" style="font-size:12px;opacity:.6">세전 · 최고금리 기준 (샘플)</span>
+  </div>
+  <div class="ok-card" style="display:flex;flex-direction:column;gap:var(--ok-space-12);margin-bottom:16px">
+    <label class="ok-fs-body ok-text-default" for="amt">예치 금액</label>
+    <input class="ok-input" id="amt" inputmode="numeric" value="10,000,000원">
+  </div>
+  <div style="display:flex;flex-direction:column;gap:var(--ok-space-12)">
+    <button class="ok-btn-primary" id="join">가입하기</button>
+    <button class="ok-btn-primary" disabled>약관 동의 후 진행 (비활성)</button>
+  </div>
+  <div class="ok-dim" id="dim"></div>
+  <div class="ok-toast" id="toast" role="status">가입 신청이 접수되었어요 (샘플)</div>
+</div>`;
+$('app').style.position='relative';
+$('app').firstElementChild.style.minHeight='560px';
+let tm;
+const pop=on=>['dim','toast'].forEach(i=>$(i).classList.toggle('is-open',on));
+$('join').addEventListener('click',()=>{pop(true);clearTimeout(tm);tm=setTimeout(()=>pop(false),1800)});
+$('dim').addEventListener('click',()=>pop(false));
+
+function render(){
+  const t=tokens();
+  $('gen').textContent=`#app{${Object.entries({...t.prim,...t.sem}).map(([k,v])=>`${k}:${v}`).join(';')};font-family:Pretendard,sans-serif}
+${util().replace(/^\.ok/gm,'#app .ok')}
+${comp().replace(/^\.ok/gm,'#app .ok')}`;
+  const tab=tabs.find(x=>x.id===cur);
+  $('code').textContent=tab.f(t);
+  $('desc').textContent=tab.d;
+}
+
+$('brand').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  st.brand=b.dataset.b;Object.assign(st,{primary:brands[st.brand].primary,secondary:brands[st.brand].secondary});
+  $('p-primary').value=st.primary;$('p-secondary').value=st.secondary;
+  document.querySelectorAll('#brand button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  render();
+});
+prims.forEach(p=>$('p-'+p.k).addEventListener('input',e=>{
+  st[p.k]=p.type==='range'?+e.target.value:e.target.value;
+  if(p.type==='range')$('o-'+p.k).textContent=st[p.k];
+  render();
+}));
+$('senior').addEventListener('change',e=>{st.senior=e.target.checked;render()});
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;cur=b.dataset.t;
+  document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  render();
+});
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='복사됨'}catch(_){$('copy').textContent='직접 선택해 복사하세요'}
+  setTimeout(()=>$('copy').textContent='복사',1500);
+});
+render();
+}
+</script>
+</body>
+</html>
